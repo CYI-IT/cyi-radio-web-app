@@ -24,7 +24,7 @@ The home page shows the live player and programmes that air today in Accra time.
 
 Listeners can open public chat and post with a display name. See the [Phase 5 runbook](docs/phase-5.md) for transport settings, moderation, and retention.
 
-Administrators sign in at `/admin`. See the [Phase 6 runbook](docs/phase-6.md) for initial Super Admin setup, password recovery, and verification.
+Administrators sign in at `/admin` and can choose **Forgot your password?** to reset their password by email. See the [Phase 6 runbook](docs/phase-6.md) for initial Super Admin setup, Mailgun configuration, and verification.
 
 ## Install and verify the listener app
 

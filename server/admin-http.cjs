@@ -2,7 +2,7 @@ const express = require('express')
 const { eq } = require('drizzle-orm')
 const { adminSessions } = require('./schema.cjs')
 const { AdminError, adminPermissions, authorizeAdmin, findAdminSession } = require('./admin-actor.cjs')
-const { sessionHash, sessionLifetime, setPassword, signIn } = require('./admin-auth.cjs')
+const { requestPasswordReset, sessionHash, sessionLifetime, setPassword, signIn } = require('./admin-auth.cjs')
 const { createAdminManager, readAuditLog, readStationSettings, updateStationSettings } = require('./admin-management.cjs')
 const { createScheduleManager } = require('./schedule-management.cjs')
 const { createChatModerator } = require('./chat-moderation.cjs')
@@ -45,6 +45,11 @@ function adminRouter({ config, database, notify }) {
   router.post('/password', async (request, response) => {
     await setPassword(db, config.sessionSecret, request.body, request.adminIdentity.sessionHash)
     response.clearCookie(cookieName, cookie).json({ updated: true })
+  })
+
+  router.post('/password-reset', async (request, response) => {
+    await requestPasswordReset(db, config, request.body)
+    response.status(202).json({ accepted: true })
   })
 
   router.post('/logout', async (request, response) => {

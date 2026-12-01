@@ -20,13 +20,28 @@ From a trusted terminal with the same configuration, create the initial Super Ad
 npm run admin:manage -- bootstrap admin@example.com "Station Admin"
 ```
 
-If the schedule CLI already created the Super Admin, or if the Super Admin loses access, issue a link for the existing active account.
+If an existing Super Admin needs a link while email recovery is unavailable, use the trusted terminal.
 
 ```sh
 npm run admin:manage -- recover admin@example.com
 ```
 
-Open the link printed by the command, set a password, and sign in at `/admin`. The command works with the same deployed environment as the app, so the link uses the configured origin and token secret. An administrator can request a new link from a Super Admin. A Super Admin can issue a link from **Administrators** and send it through a private channel. A link expires in 30 minutes, can be used once, and replaces any earlier link for the same account. Resetting the password signs out the account on all devices.
+Open the link printed by the command, set a password, and sign in at `/admin`. The command works with the same deployed environment as the app, so the link uses the configured origin and token secret. A Super Admin can also issue a link from **Administrators** and send it through a private channel. Links issued this way replace any earlier links for the account.
+
+## Reset passwords by email
+
+Verify a Mailgun sending domain for `connectcyi.org` and use a Mailgun API key with permission to send for that domain. Set these server-side variables in `.env` for local development or in **Setup Node.js App** for cPanel. [Mailgun domain verification](https://documentation.mailgun.com/docs/mailgun/user-manual/domains/domains-verify) · [Mailgun API regions](https://documentation.mailgun.com/docs/mailgun/api-reference/api-overview)
+
+| Environment variable | Value |
+| --- | --- |
+| `MAILGUN_API_KEY` | The private key authorized to send messages for the domain |
+| `MAILGUN_DOMAIN` | The verified sending domain, such as `connectcyi.org` or `mg.connectcyi.org`. Defaults to `connectcyi.org`. |
+| `MAILGUN_REGION` | The sending domain’s region. Use `US` (default), `EU`, or `AU`. |
+| `PUBLIC_APP_URL` | The browser origin, such as `https://live.cyiradio.com`, used to build the reset link |
+
+Apply migration `0005_admin_password_reset_email`, build the frontend, and restart the application. At `/admin`, choose **Forgot your password?** and enter the email for your administrator account. Mailgun sends the link from `no-reply@connectcyi.org`. The form shows the same confirmation for any valid address within the request limits. If a message fails to send, check the application logs for `Password reset email failed` and check Mailgun's delivery logs. [Mailgun send API](https://documentation.mailgun.com/docs/mailgun/api-reference/send/mailgun/messages/post-v3--domain-name--messages)
+
+Links expire after 30 minutes. Requesting another email leaves earlier links valid until you use one or they expire. A successful password reset invalidates every link for the account and signs it out on all devices.
 
 ## Roles and access
 
@@ -38,7 +53,7 @@ Open the link printed by the command, set a password, and sign in at `/admin`. T
 | Content Manager | Programme and presenter management |
 | Chat Moderator | Chat moderation |
 
-Accounts can hold multiple roles. Deactivation ends every session and invalidates the account's outstanding password link. The system keeps at least one active Super Admin. Permissions are checked on the server, including when existing schedule and chat operations are called from the dashboard. Those operations retain their trusted CLI entry points.
+Accounts can hold multiple roles. Deactivation ends every session and invalidates the account's outstanding password links. The system keeps at least one active Super Admin. Permissions are checked on the server, including when existing schedule and chat operations are called from the dashboard. Those operations retain their trusted CLI entry points.
 
 Sessions expire after eight hours and use an HTTP-only, SameSite=Strict cookie with the Secure attribute in production. Login attempts are limited in PostgreSQL across application processes. Password hashing uses Node's asynchronous scrypt with the 32 MiB work factor. Password links and session tokens are stored as keyed digests, and password links keep the token in the browser URL fragment. [OWASP password storage](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) · [OWASP password recovery](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html)
 
@@ -51,6 +66,7 @@ Build release assets off-host with `npm run build:deploy`. The cPanel Git task c
 ## Verify the phase
 
 - Sign in as Super Admin and create a Chat Moderator. Redeem the link in a private browser window, sign in, and verify that the user can open chat moderation. Reopen the used link and confirm that it is rejected.
+- Use **Forgot your password?** with the active test account. Check the sender, open the email link, and set a new password. Confirm that the old password, earlier reset links, and existing sessions no longer work. Submit an unregistered email address and verify that the form shows the same confirmation.
 - Change that account's role to Content Manager. Refresh the moderator's window and verify that programme and presenter management are now available. Deactivate the account and check that its existing session ends.
 - Create a programme and presenter, publish a weekly slot, cancel one occurrence, and restore it. Open **Audit log** and confirm the changes have the correct actor.
 - Join chat as a listener, post a message, and use **Chat moderation** to delete it and mute and unmute the session. Check that the listener sees the expected behavior.

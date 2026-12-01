@@ -55,10 +55,13 @@ const adminSessions = pgTable('admin_sessions', {
 ])
 
 const adminPasswordLinks = pgTable('admin_password_links', {
-  adminId: uuid('admin_id').primaryKey().references(() => admins.id),
-  tokenHash: text('token_hash').notNull().unique(),
+  tokenHash: text('token_hash').primaryKey(),
+  adminId: uuid('admin_id').notNull().references(() => admins.id),
   expiresAt: instant('expires_at').notNull(),
-})
+}, table => [
+  index('admin_password_links_admin_idx').on(table.adminId),
+  index('admin_password_links_expiry_idx').on(table.expiresAt),
+])
 
 const adminAuthLimits = pgTable('admin_auth_limits', {
   key: text('key').primaryKey(),

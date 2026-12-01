@@ -27,6 +27,43 @@ const sections = [
   { id: 'settings', label: 'Station settings', permission: ['settings.manage'], Icon: FadersIcon },
 ]
 
+function AuthCard({ title, children }) {
+  return (
+    <main className="auth-shell">
+      <div className="auth-card">
+        <img src={logo} alt="CYI Radio" width="160" height="74" />
+        <h1>{title}</h1>
+        {children}
+        <a href="/">Back to live radio</a>
+      </div>
+    </main>
+  )
+}
+
+function PasswordResetRequest() {
+  const action = useAction()
+
+  function submit(event) {
+    event.preventDefault()
+    const email = new FormData(event.currentTarget).get('email')
+    void action.run(() => requestAdmin('/password-reset', { method: 'POST', body: { email } }),
+      'If an active administrator account matches that address, look for a reset email from no-reply@connectcyi.org.')
+  }
+
+  return <AuthCard title="Reset your password">
+    {action.message ? <Notice message={action.message} /> : <form className="stack" onSubmit={submit}>
+      <Field label="Administrator email">
+        <input name="email" type="email" autoComplete="username" maxLength={254} required autoFocus />
+      </Field>
+      <Notice error={action.error} />
+      <button className="primary" disabled={action.busy}>
+        {action.busy ? 'Requesting…' : 'Email me a reset link'}
+      </button>
+    </form>}
+    <p className="auth-help"><a href="/admin">Back to sign-in</a></p>
+  </AuthCard>
+}
+
 function SignIn({ resetToken, onSignIn, onPasswordSet, message, error }) {
   const action = useAction()
   const resetting = Boolean(resetToken)
@@ -51,28 +88,25 @@ function SignIn({ resetToken, onSignIn, onPasswordSet, message, error }) {
   }
 
   return (
-    <main className="auth-shell">
-      <div className="auth-card">
-        <img src={logo} alt="CYI Radio" width="160" height="74" />
-        <h1>{resetting ? 'Set your password' : 'Administrator sign-in'}</h1>
-        <form className="stack" onSubmit={submit}>
-          {!resetting && <Field label="Email"><input name="email" type="email" autoComplete="username" maxLength={254} required /></Field>}
-          <Field label={resetting ? 'New password' : 'Password'}>
-            <input name="password" type="password" autoComplete={resetting ? 'new-password' : 'current-password'}
-              maxLength={256} minLength={resetting ? 15 : undefined} required />
-          </Field>
-          {resetting && <Field label="Confirm password"><input name="confirm" type="password" autoComplete="new-password"
-            minLength={15} maxLength={256} required /></Field>}
-          {resetting && <p className="muted">Use at least 15 characters.</p>}
-          <Notice error={action.error || error} message={message} />
-          <button className="primary" disabled={action.busy}>
-            {action.busy ? 'Please wait…' : resetting ? 'Save password' : 'Sign in'}
-          </button>
-        </form>
-        {!resetting && <p className="auth-help">Need a password link? Contact a Super Admin.</p>}
-        <a href="/">Back to live radio</a>
-      </div>
-    </main>
+    <AuthCard title={resetting ? 'Set your password' : 'Administrator sign-in'}>
+      <form className="stack" onSubmit={submit}>
+        {!resetting && <Field label="Email"><input name="email" type="email" autoComplete="username" maxLength={254} required /></Field>}
+        <Field label={resetting ? 'New password' : 'Password'}>
+          <input name="password" type="password" autoComplete={resetting ? 'new-password' : 'current-password'}
+            maxLength={256} minLength={resetting ? 15 : undefined} required />
+        </Field>
+        {resetting && <Field label="Confirm password"><input name="confirm" type="password" autoComplete="new-password"
+          minLength={15} maxLength={256} required /></Field>}
+        {resetting && <p className="muted">Use at least 15 characters.</p>}
+        <Notice error={action.error || error} message={message} />
+        <button className="primary" disabled={action.busy}>
+          {action.busy ? 'Please wait…' : resetting ? 'Save password' : 'Sign in'}
+        </button>
+      </form>
+      <p className="auth-help"><a href="#forgot-password">
+        {resetting ? 'Request a new link' : 'Forgot your password?'}
+      </a></p>
+    </AuthCard>
   )
 }
 
@@ -229,17 +263,22 @@ function Workspace({ admin, api, onSignOut }) {
 }
 
 const readResetToken = () => new URLSearchParams(window.location.hash.slice(1)).get('reset') || ''
+const isResetRequest = () => window.location.hash === '#forgot-password'
 
 function App() {
   const [resetToken, setResetToken] = useState(readResetToken)
+  const [requestingReset, setRequestingReset] = useState(isResetRequest)
   const [admin, setAdmin] = useState(null)
-  const [checking, setChecking] = useState(!resetToken)
+  const [checking, setChecking] = useState(!resetToken && !requestingReset)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
 
   useEffect(() => {
-    function captureResetLink() {
+    function captureAuthLink() {
       const token = readResetToken()
+      const requesting = isResetRequest()
+      setRequestingReset(requesting)
+      if (requesting) setResetToken('')
       if (!token) return
       window.history.replaceState(null, '', '/admin')
       setResetToken(token)
@@ -247,9 +286,9 @@ function App() {
       setError('')
       setMessage('')
     }
-    captureResetLink()
-    window.addEventListener('hashchange', captureResetLink)
-    return () => window.removeEventListener('hashchange', captureResetLink)
+    captureAuthLink()
+    window.addEventListener('hashchange', captureAuthLink)
+    return () => window.removeEventListener('hashchange', captureAuthLink)
   }, [])
 
   useEffect(() => {
@@ -277,6 +316,7 @@ function App() {
     }
   }, [])
 
+  if (requestingReset) return <PasswordResetRequest />
   if (checking) return <main className="auth-shell"><p role="status">Checking your session…</p></main>
   if (!admin || resetToken) return <SignIn key={resetToken ? 'reset' : 'login'} resetToken={resetToken}
     message={message} error={error} onSignIn={setAdmin} onPasswordSet={() => {

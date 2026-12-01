@@ -26,7 +26,7 @@ The DNS lookup should show the hosting address, and HTTP should redirect to `htt
 
 ## Deploy the GitHub release
 
-1. In **Setup Node.js App**, create or verify the Node.js **22** application. Use **Production**, root `apps/cyi-radio`, URL `live.cyiradio.com` at `/`, and startup file `app.js`. In the app’s environment settings, use a dedicated PostgreSQL database and login, a generated `SESSION_SECRET`, `PUBLIC_APP_URL=https://live.cyiradio.com`, and `STATION_TIMEZONE=Africa/Accra`. Set the Icecast URLs to the existing `/live` mount and `/status.xsl` endpoint. Use `CHAT_TRANSPORT=polling` for the initial cutover. Follow the Phase 1 environment table for the complete variables and Passenger port behavior. [Environment settings](phase-1.md#configure-the-cpanel-application) · [Namecheap Node.js app setup](https://www.namecheap.com/support/knowledgebase/article.aspx/10047/2182/how-to-work-with-nodejs-app/)
+1. In **Setup Node.js App**, create or verify the Node.js **22** application. Use **Production**, root `apps/cyi-radio`, URL `live.cyiradio.com` at `/`, and startup file `app.js`. In the app’s environment settings, use a dedicated PostgreSQL database and login, a generated `SESSION_SECRET`, `PUBLIC_APP_URL=https://live.cyiradio.com`, and `STATION_TIMEZONE=Africa/Accra`. Set the Icecast URLs to the existing `/live` mount and `/status.xsl` endpoint. Use `CHAT_TRANSPORT=polling` for the initial cutover. Follow the Phase 1 environment table for the base variables and Passenger port behavior. Set the Mailgun variables to enable password reset by email. [Environment settings](phase-1.md#configure-the-cpanel-application) · [Mailgun settings](phase-6.md#reset-passwords-by-email) · [Namecheap Node.js app setup](https://www.namecheap.com/support/knowledgebase/article.aspx/10047/2182/how-to-work-with-nodejs-app/)
 2. In **Git Version Control**, create or open the private checkout of `CYI-IT/cyi-radio-web-app` on `main`. Use **Update from Remote**, confirm the release commit, then select **Deploy HEAD Commit**. The task validates the production dependencies and copies the server and prebuilt frontend. Phase 0 established that the Vite build needs to run off-host on this account. [Namecheap Git Version Control](https://www.namecheap.com/support/knowledgebase/article.aspx/10113/2210/how-to-use-git-version-control-cpanel-plugin/) · [Phase 0 results](phase-0.md#account-compatibility-results)
 3. In **Setup Node.js App**, run **Run NPM Install** on a new app or after changes to the production dependencies. Record the Git commit and save the deploy output.
 
@@ -41,7 +41,7 @@ cloudlinux-selector run-script --json --interpreter nodejs --app-root apps/cyi-r
 cloudlinux-selector run-script --json --interpreter nodejs --app-root apps/cyi-radio --script-name db:inspect
 ```
 
-Confirm the intended application database, PostgreSQL version, and migration journal. A fresh application database should show all five migrations pending. On an existing database, confirm that applied entries match and there are zero unexpected entries. If migrations are pending, take a private backup, verify the backup in a separate database, then approve and run the migration. Use the Phase 1 backup and restore commands. [Backup and restore](phase-1.md#back-up-and-restore)
+Confirm the intended application database, PostgreSQL version, and migration journal. A fresh application database should show all six migrations pending. On an existing database, confirm that applied entries match and there are zero unexpected entries. If migrations are pending, take a private backup, verify the backup in a separate database, then approve and run the migration. Use the Phase 1 backup and restore commands. [Backup and restore](phase-1.md#back-up-and-restore)
 
 ```sh
 # Run db:migrate only for reviewed and approved pending migrations.
@@ -49,7 +49,7 @@ cloudlinux-selector run-script --json --interpreter nodejs --app-root apps/cyi-r
 cloudlinux-selector run-script --json --interpreter nodejs --app-root apps/cyi-radio --script-name db:verify
 ```
 
-After migration, rerun `db:status`. Expect five applied migrations, zero unexpected entries, and verification of all 17 application tables. The verification command rolls back its test writes. Follow the Phase 6 setup if the production database needs its first Super Admin or an existing Super Admin needs a recovery link. Keep any setup link private. [Administrator setup](phase-6.md#set-up-local-access)
+After migration, rerun `db:status`. Expect six applied migrations, zero unexpected entries, and verification of all 17 application tables. The verification command rolls back its test writes. Follow the Phase 6 setup if the production database needs its first Super Admin. Keep any setup link private. [Administrator setup](phase-6.md#set-up-local-access)
 
 For a fresh production database, use the Selector to pass the administrator details to the CLI while retaining the app’s cPanel environment. Replace the example email and display name. Decode the `data` field privately to retrieve the one-time link. [CloudLinux script arguments](https://docs.cloudlinux.com/cloudlinuxos/command-line_tools/)
 

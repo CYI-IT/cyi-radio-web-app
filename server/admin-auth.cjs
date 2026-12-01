@@ -3,14 +3,17 @@ const { promisify } = require('node:util')
 const { and, eq, gt, isNull, lte, sql } = require('drizzle-orm')
 const { admins, adminRoles, adminSessions, adminPasswordLinks, adminAuthLimits } = require('./schema.cjs')
 const { AdminError, recordAdminAction } = require('./admin-actor.cjs')
+const { sendPasswordReset } = require('./mailgun.cjs')
 const { emailAddress, ScheduleError, text } = require('./schedule-input.cjs')
 
 const derive = promisify(scrypt)
 const options = { N: 32768, r: 8, p: 3, maxmem: 40 * 1024 * 1024 }
 const format = /^scrypt-v1:([0-9a-f]{32}):([0-9a-f]{64})$/
 const opaqueToken = /^[A-Za-z0-9_-]{43}$/
+const emailMailbox = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/
 const sessionLifetime = 8 * 60 * 60_000
-const passwordLinkLifetime = 30 * 60_000
+const passwordLinkMinutes = 30
+const passwordLinkLifetime = passwordLinkMinutes * 60_000
 let hashing = false
 
 async function derivePassword(password, salt) {
@@ -106,15 +109,45 @@ async function signIn(db, secret, input, previousSession) {
   })
 }
 
-async function issuePasswordLink(db, config, admin, actor = admin) {
-  if (!config.sessionSecret) throw new AdminError(503, 'Set SESSION_SECRET before issuing password links.')
+async function storePasswordLink(db, config, adminId) {
   const token = newToken()
   const tokenHash = digest(config.sessionSecret, 'password', token)
   const expiresAt = new Date(Date.now() + passwordLinkLifetime)
-  await db.insert(adminPasswordLinks).values({ adminId: admin.id, tokenHash, expiresAt })
-    .onConflictDoUpdate({ target: adminPasswordLinks.adminId, set: { tokenHash, expiresAt } })
-  await recordAdminAction(db, actor, 'issue-password-link', 'admin', admin.id, { expiresAt })
+  await db.insert(adminPasswordLinks).values({ adminId, tokenHash, expiresAt })
   return { url: new URL(`/admin#reset=${token}`, config.publicAppUrl).href, expiresAt }
+}
+
+async function issuePasswordLink(db, config, admin, actor = admin) {
+  if (!config.sessionSecret) throw new AdminError(503, 'Set SESSION_SECRET before issuing password links.')
+  await db.delete(adminPasswordLinks).where(eq(adminPasswordLinks.adminId, admin.id))
+  const link = await storePasswordLink(db, config, admin.id)
+  await recordAdminAction(db, actor, 'issue-password-link', 'admin', admin.id, { expiresAt: link.expiresAt })
+  return link
+}
+
+async function emailPasswordLink(db, config, email) {
+  const link = await accountTransaction(db, async tx => {
+    const [admin] = await tx.select({ id: admins.id }).from(admins)
+      .where(and(eq(admins.email, email), isNull(admins.deactivatedAt)))
+    if (!admin) return null
+
+    await tx.delete(adminPasswordLinks).where(lte(adminPasswordLinks.expiresAt, sql`clock_timestamp()`))
+    return storePasswordLink(tx, config, admin.id)
+  })
+  if (link) await sendPasswordReset(config.mailgun, email, link.url, passwordLinkMinutes)
+}
+
+async function requestPasswordReset(db, config, input) {
+  if (!config.mailgun) throw new AdminError(503, 'Password reset by email is unavailable. Contact a Super Admin.')
+  await rateLimit(db, config.sessionSecret, 'request-password-reset', 30, 5 * 60_000)
+  const email = emailAddress(input?.email)
+  if (!emailMailbox.test(email)) throw new ScheduleError('Enter a valid email address.')
+  await rateLimit(db, config.sessionSecret, `request-password-reset/${email}`, 3, 30 * 60_000)
+
+  // Return the same response before checking for an account or contacting Mailgun.
+  void emailPasswordLink(db, config, email).catch(error => {
+    console.error('Password reset email failed', error.cause?.code ?? error.code ?? 'unknown')
+  })
 }
 
 async function setPassword(db, secret, input, previousSession) {
@@ -134,6 +167,7 @@ async function setPassword(db, secret, input, previousSession) {
       eq(admins.id, consumed.adminId), isNull(admins.deactivatedAt),
     )).returning({ id: admins.id })
     if (!admin) throw invalid
+    await tx.delete(adminPasswordLinks).where(eq(adminPasswordLinks.adminId, admin.id))
     await tx.delete(adminSessions).where(eq(adminSessions.adminId, admin.id))
     if (previousSession) await tx.delete(adminSessions).where(eq(adminSessions.tokenHash, previousSession))
     await recordAdminAction(tx, admin, 'set-password', 'admin', admin.id, {})
@@ -165,5 +199,6 @@ function recoverAdmin(db, config, email) {
 }
 
 module.exports = {
-  accountTransaction, bootstrapAdmin, issuePasswordLink, recoverAdmin, sessionHash, sessionLifetime, setPassword, signIn,
+  accountTransaction, bootstrapAdmin, issuePasswordLink, recoverAdmin, requestPasswordReset,
+  sessionHash, sessionLifetime, setPassword, signIn,
 }

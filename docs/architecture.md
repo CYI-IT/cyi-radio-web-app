@@ -13,7 +13,7 @@ erDiagram
     roles ||--o{ role_permissions : grants
     permissions ||--o{ role_permissions : included_in
     admins ||--o{ admin_sessions : signs_in
-    admins ||--o| admin_password_links : requests
+    admins ||--o{ admin_password_links : requests
     admins ||--o{ admin_activity_logs : performs
     programmes ||--o{ schedule_series : scheduled_as
     presenters ||--o{ schedule_series : presents

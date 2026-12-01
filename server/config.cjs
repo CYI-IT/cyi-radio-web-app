@@ -9,6 +9,25 @@ function publicUrl(env, key, fallback, production) {
   throw new Error(`${key} must be a valid ${production ? 'HTTPS' : 'HTTP or HTTPS'} URL without credentials`)
 }
 
+const mailgunHosts = new Map([
+  ['US', 'api.mailgun.net'],
+  ['EU', 'api.eu.mailgun.net'],
+  ['AU', 'api.au.mailgun.net'],
+])
+
+function readMailgun(env) {
+  const apiKey = env.MAILGUN_API_KEY?.trim()
+  if (!apiKey) return null
+
+  const domain = (env.MAILGUN_DOMAIN ?? 'connectcyi.org').trim().toLowerCase()
+  if (domain.length > 253 || !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(domain)) {
+    throw new Error('MAILGUN_DOMAIN must be a sending domain such as connectcyi.org')
+  }
+  const host = mailgunHosts.get((env.MAILGUN_REGION ?? 'US').trim().toUpperCase())
+  if (!host) throw new Error('MAILGUN_REGION must be US, EU or AU')
+  return { apiKey, messagesUrl: `https://${host}/v3/${domain}/messages` }
+}
+
 function readConfig(env = process.env) {
   const nodeEnv = env.NODE_ENV ?? 'development'
   if (!['development', 'test', 'production'].includes(nodeEnv)) {
@@ -58,6 +77,7 @@ function readConfig(env = process.env) {
     databaseUrl,
     sessionSecret,
     publicAppUrl: appUrl.origin,
+    mailgun: readMailgun(env),
     icecastStreamUrl: publicUrl(env, 'ICECAST_STREAM_URL', 'https://radio.cyiradio.com/live', production).href,
     icecastStatusUrl: publicUrl(env, 'ICECAST_STATUS_URL', 'https://radio.cyiradio.com/status.xsl', production).href,
     stationTimezone,
