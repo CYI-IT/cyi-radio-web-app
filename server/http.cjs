@@ -9,10 +9,10 @@ const { chatRouter } = require('./chat-http.cjs')
 const { adminRouter } = require('./admin-http.cjs')
 const { readStationSettings } = require('./admin-management.cjs')
 
-function createApp({ config, database, frontend, chatRealtime = false, onChatChange = () => {} }) {
+function createApp({ config, database, frontend, getStreamStatus = createStreamStatus(config),
+  chatRealtime = false, onChatChange = () => {} }) {
   const app = express()
   const bootId = randomUUID()
-  const getStreamStatus = createStreamStatus(config)
   const streamOrigin = new URL(config.icecastStreamUrl).origin
   const connectSources = chatRealtime ? `'self' ${config.publicAppUrl.replace(/^http/, 'ws')}` : "'self'"
   app.disable('x-powered-by')
@@ -37,7 +37,8 @@ function createApp({ config, database, frontend, chatRealtime = false, onChatCha
     response.json({ status: 'ok', node: process.versions.node, bootId })
   })
   api.get('/stream', async (_request, response) => {
-    response.json(await getStreamStatus())
+    const { status, streamUrl } = await getStreamStatus()
+    response.json({ status, streamUrl })
   })
   api.get('/schedule', async (request, response) => {
     const { day, from, to } = request.query
@@ -63,7 +64,7 @@ function createApp({ config, database, frontend, chatRealtime = false, onChatCha
     response.status(503).json({ status: 'unavailable' })
   })
   api.use('/chat', chatRouter({ config, database, realtime: chatRealtime, notify: onChatChange }))
-  api.use('/admin', adminRouter({ config, database, notify: onChatChange }))
+  api.use('/admin', adminRouter({ config, database, getStreamStatus, notify: onChatChange }))
   api.get('/station', async (_request, response) => {
     response.json(await readStationSettings(database?.db))
   })

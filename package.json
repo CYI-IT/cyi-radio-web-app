@@ -17,6 +17,7 @@
     "schedule:manage": "node --env-file-if-exists=.env scripts/schedule.cjs",
     "chat:manage": "node --env-file-if-exists=.env scripts/chat.cjs",
     "admin:manage": "node --env-file-if-exists=.env scripts/admin.cjs",
+    "listeners:sample": "node --env-file-if-exists=.env scripts/listeners.cjs",
     "probe:socket": "node probes/phase-0/socket-probe.cjs"
   },
   "dependencies": {

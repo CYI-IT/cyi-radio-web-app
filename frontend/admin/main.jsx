@@ -4,6 +4,7 @@ import { CalendarBlankIcon } from '@phosphor-icons/react/CalendarBlank'
 import { ChatCircleDotsIcon } from '@phosphor-icons/react/ChatCircleDots'
 import { ClipboardTextIcon } from '@phosphor-icons/react/ClipboardText'
 import { FadersIcon } from '@phosphor-icons/react/Faders'
+import { HeadphonesIcon } from '@phosphor-icons/react/Headphones'
 import { HouseIcon } from '@phosphor-icons/react/House'
 import { ListIcon } from '@phosphor-icons/react/List'
 import { MicrophoneStageIcon } from '@phosphor-icons/react/MicrophoneStage'
@@ -12,12 +13,14 @@ import { UsersIcon } from '@phosphor-icons/react/Users'
 import { XIcon } from '@phosphor-icons/react/X'
 import { Catalog, Schedule } from './schedule.jsx'
 import { Accounts, Audit, Moderation, Settings } from './management.jsx'
+import { DailyListeners } from './listeners.jsx'
 import { Field, Notice, requestAdmin, useAction, useResource } from './components.jsx'
 import './styles.css'
 
 const logo = '/assets/CYI-radio-original-2.png'
 const sections = [
   { id: 'overview', label: 'Overview', Icon: HouseIcon },
+  { id: 'listeners', label: 'Daily listeners', permission: ['listeners.read'], Icon: HeadphonesIcon },
   { id: 'schedule', label: 'Schedule', permission: ['schedule.manage'], Icon: CalendarBlankIcon },
   { id: 'programmes', label: 'Programmes', permission: ['programmes.manage', 'schedule.manage'], Icon: MusicNotesIcon },
   { id: 'presenters', label: 'Presenters', permission: ['programmes.manage', 'schedule.manage'], Icon: MicrophoneStageIcon },
@@ -224,6 +227,7 @@ function Workspace({ admin, api, onSignOut }) {
 
   const panels = {
     overview: () => <Overview admin={admin} api={api} />,
+    listeners: () => <DailyListeners api={api} />,
     schedule: () => <Schedule api={api} canOverride={admin.permissions.includes('schedule.override')} />,
     programmes: () => <Catalog api={api} kind="programmes" canEdit={admin.permissions.includes('programmes.manage')} />,
     presenters: () => <Catalog api={api} kind="presenters" canEdit={admin.permissions.includes('programmes.manage')} />,

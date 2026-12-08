@@ -49,7 +49,7 @@ cloudlinux-selector run-script --json --interpreter nodejs --app-root apps/cyi-r
 cloudlinux-selector run-script --json --interpreter nodejs --app-root apps/cyi-radio --script-name db:verify
 ```
 
-After migration, rerun `db:status`. Expect six applied migrations, zero unexpected entries, and verification of all 17 application tables. The verification command rolls back its test writes. Follow the Phase 6 setup if the production database needs its first Super Admin. Keep any setup link private. [Administrator setup](phase-6.md#set-up-local-access)
+After migration, rerun `db:status`. With daily listener tracking, expect seven applied migrations, zero unexpected entries, and verification of all 18 application tables. The verification command rolls back its test writes. Follow the Phase 6 setup if the production database needs its first Super Admin. Keep any setup link private. [Administrator setup](phase-6.md#set-up-local-access)
 
 For a fresh production database, use the Selector to pass the administrator details to the CLI while retaining the app’s cPanel environment. Replace the example email and display name. Decode the `data` field privately to retrieve the one-time link. [CloudLinux script arguments](https://docs.cloudlinux.com/cloudlinuxos/command-line_tools/)
 

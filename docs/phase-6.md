@@ -48,7 +48,7 @@ Links expire after 30 minutes. Requesting another email leaves earlier links val
 | Role | Initial access |
 | --- | --- |
 | Super Admin | All areas, account management and role assignment, and schedule conflict overrides with a recorded reason |
-| Administrator | Programmes, presenters, schedules, chat moderation, audit log and station settings |
+| Administrator | Daily listeners, programmes, presenters, schedules, chat moderation, audit log and station settings |
 | Schedule Manager | Schedules and occurrence exceptions, with read access to programmes and presenters |
 | Content Manager | Programme and presenter management |
 | Chat Moderator | Chat moderation |
@@ -56,6 +56,18 @@ Links expire after 30 minutes. Requesting another email leaves earlier links val
 Accounts can hold multiple roles. Deactivation ends every session and invalidates the account's outstanding password links. The system keeps at least one active Super Admin. Permissions are checked on the server, including when existing schedule and chat operations are called from the dashboard. Those operations retain their trusted CLI entry points.
 
 Sessions expire after eight hours and use an HTTP-only, SameSite=Strict cookie with the Secure attribute in production. Login attempts are limited in PostgreSQL across application processes. Password hashing uses Node's asynchronous scrypt with the 32 MiB work factor. Password links and session tokens are stored as keyed digests, and password links keep the token in the browser URL fragment. [OWASP password storage](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) · [OWASP password recovery](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html)
+
+## Track daily listeners
+
+Apply `0006_daily_listeners` and restart the app. Super Admins and Administrators can open **Daily listeners** in the admin menu. The page shows current Icecast connections and the peak and average of five-minute readings for each day in `STATION_TIMEZONE`. An offline mount counts as zero when Icecast confirms its status. Failed reads leave gaps, and history starts with the first successful reading. Icecast reports simultaneous connections, so the dashboard cannot identify unique people. [Icecast statistics](https://www.icecast.org/docs/icecast-latest/server_stats/)
+
+The app samples while its Node.js process is running. On cPanel, add a Cron Job on `*/5 * * * *` to keep sampling while Passenger is idle. Use the same app configuration as the web process. The database accepts one reading per five-minute interval even when cron and multiple app workers overlap.
+
+```sh
+cloudlinux-selector run-script --json --interpreter nodejs --app-root apps/cyi-radio --script-name listeners:sample
+```
+
+Run the command once from the cPanel terminal to verify it before scheduling it. Use the full path to `cloudlinux-selector` in the cron command if cPanel's cron environment needs it. From a local checkout with `.env` configured, the equivalent command is `npm run listeners:sample`.
 
 ## Database and release
 

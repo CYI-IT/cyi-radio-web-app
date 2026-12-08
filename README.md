@@ -26,6 +26,8 @@ Listeners can open public chat and post with a display name. See the [Phase 5 ru
 
 Administrators sign in at `/admin` and can choose **Forgot your password?** to reset their password by email. See the [Phase 6 runbook](docs/phase-6.md) for initial Super Admin setup, Mailgun configuration, and verification.
 
+**Daily listeners** shows live stream connections and the daily peak and average for the past 7 or 30 days. The app records the configured Icecast mount in the station timezone every five minutes. History begins when migration `0006_daily_listeners` is applied and the first reading succeeds. [Listener sampling setup](docs/phase-6.md#track-daily-listeners)
+
 ## Install and verify the listener app
 
 Open the public home page over HTTPS or on localhost. Choose **Install app** when the browser offers it. On Android, **Installation help** is available while the browser is waiting to offer installation. After a successful online visit, the listener page can reopen offline and explains that live audio, the programme schedule, and chat require a connection. The schedule and stream status refresh when the connection returns. [Chrome installability and offline testing](https://developer.chrome.com/docs/devtools/progressive-web-apps)

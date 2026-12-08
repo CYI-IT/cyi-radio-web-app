@@ -43,6 +43,13 @@
       "when": 1796095798905,
       "tag": "0005_admin_password_reset_email",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796699355698,
+      "tag": "0006_daily_listeners",
+      "breakpoints": true
     }
   ]
 }

@@ -201,6 +201,14 @@ const stationSettings = pgTable('station_settings', {
   updatedAt: updatedAt(),
 })
 
+const dailyListeners = pgTable('daily_listeners', {
+  day: date('day').primaryKey(),
+  peak: integer('peak').notNull(),
+  listenerSum: bigint('listener_sum', { mode: 'number' }).notNull(),
+  readings: integer('readings').notNull(),
+  lastSample: instant('last_sample').notNull(),
+})
+
 const adminActivityLogs = pgTable('admin_activity_logs', {
   id: id(),
   adminId: uuid('admin_id').notNull().references(() => admins.id),
@@ -218,5 +226,5 @@ const adminActivityLogs = pgTable('admin_activity_logs', {
 module.exports = {
   admins, roles, permissions, adminRoles, adminSessions, adminPasswordLinks, adminAuthLimits,
   rolePermissions, presenters, programmes, scheduleSeries,
-  scheduleExceptions, chatSessions, chatMessages, mutedUsers, stationSettings, adminActivityLogs,
+  scheduleExceptions, chatSessions, chatMessages, mutedUsers, stationSettings, dailyListeners, adminActivityLogs,
 }

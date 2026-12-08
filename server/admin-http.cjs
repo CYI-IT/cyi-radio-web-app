@@ -6,10 +6,11 @@ const { requestPasswordReset, sessionHash, sessionLifetime, setPassword, signIn 
 const { createAdminManager, readAuditLog, readStationSettings, updateStationSettings } = require('./admin-management.cjs')
 const { createScheduleManager } = require('./schedule-management.cjs')
 const { createChatModerator } = require('./chat-moderation.cjs')
+const { readListenerHistory } = require('./listeners.cjs')
 const { ScheduleError } = require('./schedule-input.cjs')
 const { ChatError } = require('./chat-input.cjs')
 
-function adminRouter({ config, database, notify }) {
+function adminRouter({ config, database, getStreamStatus, notify }) {
   const router = express.Router()
   const db = database?.db
   const cookieName = config.production ? '__Host-cyi-admin' : 'cyi_admin'
@@ -68,6 +69,15 @@ function adminRouter({ config, database, notify }) {
     if (!admin) throw new AdminError(401, 'Sign in to continue.')
     const permissions = await adminPermissions(db, admin.id)
     response.json({ ...admin, permissions: [...permissions].sort() })
+  })
+
+  router.get('/listeners', async (request, response) => {
+    await authorizeAdmin(db, request.adminIdentity, ['listeners.read'])
+    const [history, { status, listeners, checkedAt }] = await Promise.all([
+      readListenerHistory(db, config.stationTimezone),
+      getStreamStatus(),
+    ])
+    response.json({ ...history, current: { status, listeners, checkedAt } })
   })
 
   const manager = request => createAdminManager(db, config, request.adminIdentity)
