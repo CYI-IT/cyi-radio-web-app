@@ -1,7 +1,7 @@
 const cachePrefix = 'cyi-radio-listener-'
-const version = "1d594813f649b474"
-const shellPath = "/assets/listener-shell-1d594813f649b474.html"
-const assets = ["/assets/CYI-radio-original-2.png","/assets/broadcast-pattern-qbtAuifX.webp","/assets/cyi-radio-icon-192.png","/assets/cyi-radio-icon-512.png","/assets/index-B-qYLpHD.css","/assets/index-qlEwsNg-.js","/assets/outfit-latin-wght-normal-Bc-8i84L.woff2","/assets/schedule-dates-l3NXQxd6.js","/manifest.webmanifest"]
+const version = "2af056d66e04e88c"
+const shellPath = "/assets/listener-shell-2af056d66e04e88c.html"
+const assets = ["/assets/CYI-radio-original-2.png","/assets/broadcast-pattern-qbtAuifX.webp","/assets/cyi-radio-icon-192.png","/assets/cyi-radio-icon-512.png","/assets/index-B-qYLpHD.css","/assets/index-DCo7KK6I.js","/assets/outfit-latin-wght-normal-Bc-8i84L.woff2","/assets/schedule-dates-l3NXQxd6.js","/manifest.webmanifest"]
 
 // The production build prepends the cache version and public listener asset list.
 const cacheName = cachePrefix + version

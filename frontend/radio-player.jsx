@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { PlayIcon } from '@phosphor-icons/react/Play'
 import { SpeakerHighIcon } from '@phosphor-icons/react/SpeakerHigh'
 import { SpeakerSlashIcon } from '@phosphor-icons/react/SpeakerSlash'
@@ -16,6 +16,8 @@ const playbackLabels = {
   connecting: 'Connecting to the stream…',
   playing: 'Listening live',
   buffering: 'Buffering live audio…',
+  interrupted: 'Listening interrupted',
+  resume: 'Tap play to resume listening.',
   error: 'Couldn’t play the stream. Try again.',
 }
 
@@ -29,7 +31,7 @@ export function useRadioPlayer() {
   const [playback, setPlayback] = useState('idle')
   const [muted, setMuted] = useState(false)
   const [volume, setVolume] = useState(1)
-  const canStop = playback === 'playing' || playback === 'buffering' || playback === 'connecting'
+  const canStop = ['playing', 'buffering', 'connecting', 'interrupted'].includes(playback)
 
   const stop = useCallback((nextState = 'idle') => {
     activeAttempt.current = null
@@ -40,40 +42,114 @@ export function useRadioPlayer() {
     setPlayback(nextState)
   }, [])
 
+  const playStream = useCallback((url, resuming = false) => {
+    const audio = audioRef.current
+    const attempt = Symbol()
+    activeAttempt.current = attempt
+    setPlayback('connecting')
+    if (!resuming || audio.error || audio.ended) audio.src = url
+    audio.play().catch(error => {
+      if (activeAttempt.current !== attempt) return
+      if (navigator.audioSession?.state === 'interrupted' || (error.name === 'AbortError' && audio.paused)) {
+        setPlayback('interrupted')
+      } else {
+        stop(resuming && error.name === 'NotAllowedError' ? 'resume' : 'error')
+      }
+    })
+  }, [stop])
+
+  function startListening() {
+    if (!streamUrl) {
+      refresh()
+      return
+    }
+    if (navigator.audioSession) navigator.audioSession.type = 'playback'
+    playStream(streamUrl)
+  }
+
+  const playFromSystem = useEffectEvent(() => {
+    if (audioRef.current.paused || audioRef.current.ended || audioRef.current.error) startListening()
+  })
+
+  useEffect(() => {
+    const audioSession = navigator.audioSession
+    const mediaSession = navigator.mediaSession
+    let wasInterrupted = audioSession?.state === 'interrupted'
+
+    function resume() {
+      const audio = audioRef.current
+      if (!activeAttempt.current || !navigator.onLine || audioSession?.state === 'interrupted') return
+      if (audio.paused || audio.ended || audio.error) playStream(audio.src, true)
+    }
+
+    function audioSessionChanged() {
+      const interrupted = audioSession.state === 'interrupted'
+      if (wasInterrupted && !interrupted) resume()
+      wasInterrupted = interrupted
+    }
+
+    function returnedToPage() {
+      if (!document.hidden) resume()
+    }
+
+    const actions = [
+      ['play', () => playFromSystem()],
+      ['pause', () => stop()],
+      ['stop', () => stop()],
+    ]
+    const registered = []
+    if (mediaSession) {
+      for (const [action, handler] of actions) {
+        try {
+          mediaSession.setActionHandler(action, handler)
+          registered.push(action)
+        } catch {
+          // Supported actions vary by browser.
+        }
+      }
+    }
+
+    audioSession?.addEventListener('statechange', audioSessionChanged)
+    document.addEventListener('visibilitychange', returnedToPage)
+    window.addEventListener('focus', returnedToPage)
+    return () => {
+      audioSession?.removeEventListener('statechange', audioSessionChanged)
+      document.removeEventListener('visibilitychange', returnedToPage)
+      window.removeEventListener('focus', returnedToPage)
+      for (const action of registered) mediaSession.setActionHandler(action, null)
+    }
+  }, [playStream, stop])
+
   useEffect(() => {
     if (playback !== 'connecting' && playback !== 'buffering') return
-    const timeout = setTimeout(() => stop('error'), 15_000)
+    const timeout = setTimeout(() => {
+      if (navigator.audioSession?.state === 'interrupted') setPlayback('interrupted')
+      else stop('error')
+    }, 15_000)
     return () => clearTimeout(timeout)
   }, [playback, stop])
 
   function togglePlayback() {
     if (canStop) {
       stop()
-    } else if (streamUrl) {
-      const audio = audioRef.current
-      const attempt = Symbol()
-      activeAttempt.current = attempt
-      setPlayback('connecting')
-      audio.src = streamUrl
-      audio.play().catch(() => {
-        if (activeAttempt.current === attempt) stop('error')
-      })
     } else {
-      refresh()
+      startListening()
     }
   }
 
   function updatePlayback(nextState) {
-    if (activeAttempt.current) setPlayback(nextState)
+    if (activeAttempt.current && !audioRef.current.paused) setPlayback(nextState)
   }
 
   function playbackFailed() {
-    if (activeAttempt.current) stop('error')
+    if (!activeAttempt.current) return
+    if (document.hidden || navigator.audioSession?.state === 'interrupted') setPlayback('interrupted')
+    else stop('error')
   }
 
   function playbackPaused(event) {
     const audio = event.currentTarget
-    if (activeAttempt.current && audio.paused && !audio.ended) stop()
+    if (activeAttempt.current && audio.paused && !audio.ended && !audio.error) setPlayback('interrupted')
   }
 
   function changeVolume(event) {
@@ -120,6 +196,7 @@ export function PlayButton({ radio, compact = false }) {
     : checking && !canPlay ? 'Checking stream…'
     : !canPlay ? 'Retry stream'
     : playback === 'error' ? 'Try again'
+    : playback === 'resume' ? 'Resume listening'
     : 'Listen live'
   const Icon = canStop ? StopIcon : PlayIcon
 
